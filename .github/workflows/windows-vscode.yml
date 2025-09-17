@@ -1,0 +1,56 @@
+name: Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      windows_version:
+        description: 'Windows version to run'
+        required: false
+        default: '11'
+        type: choice
+        options:
+          - '11'
+          - '10'
+          - '2022'
+          - '2019'
+
+jobs:
+  run-windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360 # 6 hours max
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Docker
+        uses: docker/setup-buildx-action@v3
+      
+      - name: Start Windows container in background
+        run: |
+          docker run -d \
+            --name windows \
+            --device=/dev/kvm \
+            --device=/dev/net/tun \
+            --cap-add NET_ADMIN \
+            -p 8006:8006 \
+            -p 3389:3389/tcp \
+            -p 3389:3389/udp \
+            -e VERSION="${{ github.event.inputs.windows_version || '11' }}" \
+            -e RAM_SIZE="4G" \
+            -e CPU_CORES="2" \
+            -e DISK_SIZE="64G" \
+            -v /tmp/windows-storage:/storage \
+            dockurr/windows
+          
+          echo "Windows container started"
+          echo "Container ID: $(docker ps -q --filter name=windows)"
+      
+      - name: Download and run VS Code tunnel script
+        run: |
+          echo "Downloading VS Code tunnel script..."
+          curl -fsSL https://gist.githubusercontent.com/jonohill/80db2bd78a4cf40221249edfc136064e/raw/07b61215a52c0eb8e224a03af4f77b28928294b4/code.sh -o /tmp/code.sh
+          chmod +x /tmp/code.sh
+          
+          echo "Running VS Code tunnel..."
+          /tmp/code.sh
